@@ -4,9 +4,6 @@
 
 #ifndef __AML
 #define __AML
-typedef void* (*SymFunc)(void* handle, const char* sym);
-typedef bool (*HookFunc)(void* handle, void* fnAddr, void* fnDetour, void** fnOrig);
-
 struct IAML {
     void* (*GetSym)(void* handle, const char* sym);
     bool (*Hook)(void* handle, void* fnAddr, void* fnDetour, void** fnOrig);
