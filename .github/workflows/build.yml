@@ -1,27 +1,34 @@
-name: Build libAliveWorld.so (Phase 1 Parkour)
+name: Build AliveWorld Phase1 Fix7
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build with Android NDK
-        run: |
-          NDK_BIN="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}/ndk-build"
-          "$NDK_BIN" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=jni/Android.mk NDK_APPLICATION_MK=jni/Application.mk -j4
+      - name: Setup Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;25.2.9519653"
+          ndk-version: "25.2.9519653"
 
-      - name: Upload Phase-1 Mod Files
+      - name: Compile libAliveWorld.so
+        run: |
+          NDK_BUILD="$ANDROID_NDK_HOME/ndk-build"
+          [ -x "$NDK_BUILD" ] || NDK_BUILD=$(find /usr/local/lib/android/sdk/ndk -name ndk-build -type f | head -n 1)
+          "$NDK_BUILD" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=jni/Android.mk NDK_APPLICATION_MK=jni/Application.mk NDK_OUT=obj NDK_LIBS_OUT=libs
+          mkdir -p dist
+          cp libs/armeabi-v7a/libAliveWorld.so dist/libAliveWorld.so
+          cp AliveWorld.ini alive_peds.txt dist/
+
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: AliveWorld-Phase1-Parkour
-          path: |
-            libs/armeabi-v7a/libAliveWorld.so
-            AliveWorld.ini
-            alive_peds.txt
+          path: dist/*
