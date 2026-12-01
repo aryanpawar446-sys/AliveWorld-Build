@@ -8,7 +8,7 @@
 #include <math.h>
 #include <time.h>
 
-MYMOD(aryanx.gtasa.aliveworld, AliveWorld, 1.3.0-Phase1, AryanX)
+MYMOD(aryanx.gtasa.aliveworld, AliveWorld, 1.3.1-Phase1, AryanX)
 
 // =========================================================
 // GTA SA Android 2.00 (ARMv7a) Structures & Offsets
@@ -641,11 +641,11 @@ static void AliveWorld_Tick() {
     if (now - gLastTickMs < 50) return;
     gLastTickMs = now;
 
-    void* player = FindPlayerPed(-1);
+    static int s_step = 0; if (s_step == 0) { s_step = 1; LogMsg("[TICK-1] Seeking player..."); } void* player = FindPlayerPed(-1);
     if (!player) return;
     CVector playerPos = GetEntityPos(player);
 
-    EnsureBlockLoaded("parkour", nullptr);
+    if (s_step == 1) { s_step = 2; LogMsg("[TICK-2] Player=%p | Loading parkour.ifp...", player); } EnsureBlockLoaded("parkour", nullptr);
 
     if (gShow.active) {
         UpdateParkourShow(playerPos, now);
@@ -654,7 +654,7 @@ static void AliveWorld_Tick() {
 
     if (now < gNextGlobalTime) return;
 
-    void* performer = FindWalkingPerformer(player, playerPos);
+    if (s_step == 2) { s_step = 3; LogMsg("[TICK-3] Scanning nearby peds..."); } void* performer = FindWalkingPerformer(player, playerPos);
     if (!performer) return;
 
     if (StartParkourShow(player, performer, now)) {
@@ -664,10 +664,10 @@ static void AliveWorld_Tick() {
 }
 
 // Hook OS_ApplicationTick PLT / GOT entry safely (never overwrites code inside OS_ApplicationTick)
-static void (*Orig_PlayerProc)(void* self) = nullptr;
-static void Hook_PlayerProc(void* self) {
-    if (Orig_PlayerProc) {
-        Orig_PlayerProc(self); static bool s_tickOk = false; if (!s_tickOk) { s_tickOk = true; LogMsg("[TICK] CPlayerPed::ProcessControl active -> Parkour running!"); }
+static void (*Orig_WorldTick)() = nullptr;
+static void Hook_WorldTick() {
+    if (Orig_WorldTick) {
+        Orig_WorldTick(); static bool s_tickOk = false; if (!s_tickOk) { s_tickOk = true; LogMsg("[TICK] WorldTick active -> Parkour running!"); }
     }
     AliveWorld_Tick();
 }
@@ -701,7 +701,7 @@ extern "C" void OnModLoad() {
     char logPath[384];
     snprintf(logPath, sizeof(logPath), "%s/AliveWorld.log", gConfigDir);
     gLogFile = fopen(logPath, "w");
-    LogMsg("=== AliveWorld v1.3.0-Phase1 Started | aml=%p ===", aml);
+    LogMsg("=== AliveWorld v1.3.1-Phase1 Started | aml=%p ===", aml);
 
     if (!aml) {
         LogMsg("[ERROR] IAML interface is NULL!");
@@ -730,10 +730,10 @@ extern "C" void OnModLoad() {
     SET_TO(RequestModel,       dlsym(hGTASA, "_ZN10CStreaming12RequestModelEii"));
     SET_TO(SetModelIsDeletable,dlsym(hGTASA, "_ZN10CStreaming19SetModelIsDeletableEi"));
 
-    void* symTick = dlsym(hGTASA, "_ZN10CPlayerPed14ProcessControlEv");
+    const char* tickName = "_ZN6CWorld16ProcessPedsAfterEv"; void* symTick = dlsym(hGTASA, tickName); if (!symTick) { tickName = "_ZN11CPopulation6UpdateEv"; symTick = dlsym(hGTASA, tickName); }
     if (symTick) {
-        aml->Hook(symTick, (void*)Hook_PlayerProc, (void**)&Orig_PlayerProc);
-        LogMsg("[OK] Hook CPlayerPed::ProcessControl=%p | Orig=%p", symTick, (void*)Orig_PlayerProc);
+        aml->Hook(symTick, (void*)Hook_WorldTick, (void**)&Orig_WorldTick);
+        LogMsg("[OK] Hook %s=%p | Orig=%p", tickName, symTick, (void*)Orig_WorldTick);
     } else {
         LogMsg("[ERROR] Could not resolve _ZN10CPlayerPed14ProcessControlEv");
     }
