@@ -8,10 +8,9 @@
 #include <string>
 #include <vector>
 
-AML_PLUGIN_ID("aryanx.gtasa.aliveworld", "AliveWorld", "1.2.6-Phase1", "AryanX")
+MYMOD(aryanx.gtasa.aliveworld, AliveWorld, 1.2.7-Phase1, AryanX)
 
-static FILE* g_log1 = nullptr;
-static FILE* g_log2 = nullptr;
+static FILE* g_log = nullptr;
 static bool g_enabled = true;
 static bool g_parkour = true;
 static float g_chance = 0.25f;
@@ -27,13 +26,9 @@ static void LogMsg(const char* tag, const char* fmt, ...) {
     va_end(args);
 
     __android_log_print(ANDROID_LOG_INFO, "AliveWorld", "[%s] %s", tag, buf);
-    if (g_log1) {
-        fprintf(g_log1, "[%s] %s\n", tag, buf);
-        fflush(g_log1);
-    }
-    if (g_log2) {
-        fprintf(g_log2, "[%s] %s\n", tag, buf);
-        fflush(g_log2);
+    if (g_log) {
+        fprintf(g_log, "[%s] %s\n", tag, buf);
+        fflush(g_log);
     }
 }
 
@@ -77,7 +72,7 @@ static void LoadConfig() {
             TrimLine(s);
             if (s.empty() || s[0] == ';' || s[0] == '#') continue;
             int id = atoi(s.c_str());
-            if (id > 0) g_whitelist.push_back(id);
+            if (id >= 0) g_whitelist.push_back(id);
         }
         fclose(pf);
     }
@@ -95,55 +90,22 @@ static void Hooked_CTimer_Update() {
     static bool s_loggedTick = false;
     if (!s_loggedTick) {
         s_loggedTick = true;
-        LogMsg("TICK", "CTimer::Update active safely");
+        LogMsg("TICK", "CTimer::Update active safely!");
     }
 }
 
-static void ResolveAmlIfNull() {
-    if (aml) return;
-    void* hAML = dlopen("libAML.so", RTLD_NOLOAD);
-    if (!hAML) hAML = dlopen("libAML.so", RTLD_LAZY);
-    if (hAML) {
-        void** pAmlSym = (void**)dlsym(hAML, "aml");
-        if (pAmlSym && *pAmlSym) {
-            aml = *pAmlSym;
-        }
-    }
-}
-
-ONMODLOAD() {
-    g_log1 = fopen("/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/configs/AliveWorld.log", "w");
-    g_log2 = fopen("/storage/emulated/0/AliveWorld.log", "w");
-    ResolveAmlIfNull();
-    LogMsg("INIT", "=== AliveWorld v1.2.6-Phase1 Started | aml=%p | log1=%p | log2=%p ===", aml, g_log1, g_log2);
+extern "C" void OnModLoad() {
+    g_log = fopen("/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/configs/AliveWorld.log", "w");
+    LogMsg("INIT", "=== AliveWorld v1.2.7-Phase1 Started | aml=%p ===", aml);
     LoadConfig();
 
     void* hGTASA = dlopen("libGTASA.so", RTLD_NOLOAD);
     if (!hGTASA) hGTASA = dlopen("libGTASA.so", RTLD_LAZY);
-    LogMsg("INFO", "hGTASA=%p", hGTASA);
-
     void* symTimerUpdate = hGTASA ? dlsym(hGTASA, "_ZN6CTimer6UpdateEv") : nullptr;
-    LogMsg("INFO", "symTimerUpdate=%p", symTimerUpdate);
+    LogMsg("INFO", "hGTASA=%p | symTimerUpdate=%p", hGTASA, symTimerUpdate);
 
-    if (symTimerUpdate && aml) {
-        auto* api = reinterpret_cast<IAML*>(aml);
-        void* origPtr = nullptr;
-        bool ok = false;
-        if (api->Hook) {
-            ok = api->Hook(hGTASA, symTimerUpdate, (void*)&Hooked_CTimer_Update, &origPtr);
-        }
-        g_origTimerUpdate = reinterpret_cast<CTimerUpdateFn>(origPtr);
-        LogMsg("HOOK", "CTimer::Update hooked=%d | orig=%p", ok ? 1 : 0, g_origTimerUpdate);
+    if (aml && symTimerUpdate) {
+        aml->Hook(symTimerUpdate, (void*)Hooked_CTimer_Update, (void**)&g_origTimerUpdate);
+        LogMsg("HOOK", "CTimer::Update hooked | orig=%p", (void*)g_origTimerUpdate);
     }
-}
-
-extern "C" __attribute__((constructor)) void AliveWorld_Ctor() {
-    if (!g_log2) {
-        g_log2 = fopen("/storage/emulated/0/AliveWorld.log", "a");
-    }
-    if (g_log2) {
-        fprintf(g_log2, "[CTOR] libAliveWorld.so mapped into process\n");
-        fflush(g_log2);
-    }
-    __android_log_print(ANDROID_LOG_INFO, "AliveWorld", "[CTOR] libAliveWorld.so mapped into process");
 }
