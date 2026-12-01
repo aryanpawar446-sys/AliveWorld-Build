@@ -8,7 +8,7 @@
 #include <math.h>
 #include <time.h>
 
-MYMOD(aryanx.gtasa.aliveworld, AliveWorld, 1.2.8-Phase1, AryanX)
+MYMOD(aryanx.gtasa.aliveworld, AliveWorld, 1.2.9-Phase1, AryanX)
 
 // =========================================================
 // GTA SA Android 2.00 (ARMv7a) Structures & Offsets
@@ -701,7 +701,7 @@ extern "C" void OnModLoad() {
     char logPath[384];
     snprintf(logPath, sizeof(logPath), "%s/AliveWorld.log", gConfigDir);
     gLogFile = fopen(logPath, "w");
-    LogMsg("=== AliveWorld v1.2.8-Phase1 Started | aml=%p ===", aml);
+    LogMsg("=== AliveWorld v1.2.9-Phase1 Started | aml=%p ===", aml);
 
     if (!aml) {
         LogMsg("[ERROR] IAML interface is NULL!");
