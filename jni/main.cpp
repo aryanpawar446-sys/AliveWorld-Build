@@ -8,7 +8,7 @@
 #include <math.h>
 #include <time.h>
 
-MYMOD(aryanx.gtasa.aliveworld, AliveWorld, 1.2.9-Phase1, AryanX)
+MYMOD(aryanx.gtasa.aliveworld, AliveWorld, 1.3.0-Phase1, AryanX)
 
 // =========================================================
 // GTA SA Android 2.00 (ARMv7a) Structures & Offsets
@@ -664,10 +664,10 @@ static void AliveWorld_Tick() {
 }
 
 // Hook OS_ApplicationTick PLT / GOT entry safely (never overwrites code inside OS_ApplicationTick)
-static void (*Orig_CTimer_Update)() = nullptr;
-static void Hook_CTimer_Update() {
-    if (Orig_CTimer_Update) {
-        Orig_CTimer_Update(); static bool s_tickOk = false; if (!s_tickOk) { s_tickOk = true; LogMsg("[TICK] CTimer::Update active -> Parkour running!"); }
+static void (*Orig_PlayerProc)(void* self) = nullptr;
+static void Hook_PlayerProc(void* self) {
+    if (Orig_PlayerProc) {
+        Orig_PlayerProc(self); static bool s_tickOk = false; if (!s_tickOk) { s_tickOk = true; LogMsg("[TICK] CPlayerPed::ProcessControl active -> Parkour running!"); }
     }
     AliveWorld_Tick();
 }
@@ -701,7 +701,7 @@ extern "C" void OnModLoad() {
     char logPath[384];
     snprintf(logPath, sizeof(logPath), "%s/AliveWorld.log", gConfigDir);
     gLogFile = fopen(logPath, "w");
-    LogMsg("=== AliveWorld v1.2.9-Phase1 Started | aml=%p ===", aml);
+    LogMsg("=== AliveWorld v1.3.0-Phase1 Started | aml=%p ===", aml);
 
     if (!aml) {
         LogMsg("[ERROR] IAML interface is NULL!");
@@ -730,11 +730,11 @@ extern "C" void OnModLoad() {
     SET_TO(RequestModel,       dlsym(hGTASA, "_ZN10CStreaming12RequestModelEii"));
     SET_TO(SetModelIsDeletable,dlsym(hGTASA, "_ZN10CStreaming19SetModelIsDeletableEi"));
 
-    void* symTick = dlsym(hGTASA, "_ZN6CTimer6UpdateEv");
+    void* symTick = dlsym(hGTASA, "_ZN10CPlayerPed14ProcessControlEv");
     if (symTick) {
-        aml->Hook(symTick, (void*)Hook_CTimer_Update, (void**)&Orig_CTimer_Update);
-        LogMsg("[OK] Hook CTimer::Update=%p | Orig=%p", symTick, (void*)Orig_CTimer_Update);
+        aml->Hook(symTick, (void*)Hook_PlayerProc, (void**)&Orig_PlayerProc);
+        LogMsg("[OK] Hook CPlayerPed::ProcessControl=%p | Orig=%p", symTick, (void*)Orig_PlayerProc);
     } else {
-        LogMsg("[ERROR] Could not resolve _ZN6CTimer6UpdateEv");
+        LogMsg("[ERROR] Could not resolve _ZN10CPlayerPed14ProcessControlEv");
     }
 }
